@@ -1,0 +1,21 @@
+{
+  "name": "blanket-run-backend",
+  "version": "1.0.0",
+  "description": "Blanket Run AWS Lambda & Local Development Backend (DynamoDB + API Gateway)",
+  "type": "module",
+  "main": "src/handlers/apiHandler.js",
+  "scripts": {
+    "dev": "node src/localServer.js",
+    "start": "node src/localServer.js",
+    "test": "node --test tests/inventory.test.js",
+    "seed:aws": "node src/scripts/seedDynamoDB.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.600.0",
+    "@aws-sdk/lib-dynamodb": "^3.600.0",
+    "aws-jwt-verify": "^4.0.1"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

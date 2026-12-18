@@ -1,0 +1,8 @@
+data/
+tests/
+.env
+.env.example
+src/localServer.js
+src/scripts/
+*.log
+.DS_Store

@@ -1,0 +1,433 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Blanket Run - Smart Winter Donation & Distribution Platform
+  AWS Winter Hacks 2026 | API Gateway + AWS Lambda (Node.js 20) + DynamoDB (8 Tables) + Cognito
+
+Parameters:
+  EnvironmentName:
+    Type: String
+    Default: prod
+    AllowedValues: [dev, staging, prod]
+  CorsAllowedOrigin:
+    Type: String
+    Default: '*'
+
+Globals:
+  Function:
+    Runtime: nodejs24.x
+    Timeout: 15
+    MemorySize: 256
+    Architectures:
+      - x86_64
+    Environment:
+      Variables:
+        APP_MODE: aws
+        CORS_ORIGIN: !Ref CorsAllowedOrigin
+        USERS_TABLE: !Ref UsersTable
+        COLLECTION_POINTS_TABLE: !Ref CollectionPointsTable
+        SHELTERS_TABLE: !Ref SheltersTable
+        INVENTORY_TABLE: !Ref InventoryTable
+        SHELTER_REQUESTS_TABLE: !Ref ShelterRequestsTable
+        VOLUNTEER_CLAIMS_TABLE: !Ref VolunteerClaimsTable
+        DELIVERIES_TABLE: !Ref DeliveriesTable
+        NOTIFICATIONS_TABLE: !Ref NotificationsTable
+        COGNITO_USER_POOL_ID: !Ref BlanketRunUserPool
+        COGNITO_CLIENT_ID: !Ref BlanketRunUserPoolClient
+
+Resources:
+  # ============================================================
+  # 1. AMAZON COGNITO AUTHENTICATION
+  # ============================================================
+  BlanketRunUserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub blanket-run-users-${EnvironmentName}
+      UsernameAttributes:
+        - email
+      AutoVerifiedAttributes:
+        - email
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 8
+          RequireUppercase: true
+          RequireLowercase: true
+          RequireNumbers: true
+          RequireSymbols: false
+      Schema:
+        - Name: email
+          Required: true
+          Mutable: true
+        - Name: name
+          Required: true
+          Mutable: true
+        - Name: role
+          AttributeDataType: String
+          Mutable: true
+
+  BlanketRunUserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: !Sub blanket-run-web-${EnvironmentName}
+      UserPoolId: !Ref BlanketRunUserPool
+      GenerateSecret: false
+      ExplicitAuthFlows:
+        - ALLOW_USER_SRP_AUTH
+        - ALLOW_USER_PASSWORD_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+      ReadAttributes:
+        - email
+        - email_verified
+        - name
+        - custom:role
+      WriteAttributes:
+        - email
+        - name
+        - custom:role
+
+  # ============================================================
+  # 2. AMAZON DYNAMODB TABLES (8 TABLES)
+  # ============================================================
+  UsersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub BlanketRun_Users_${EnvironmentName}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: userId
+          AttributeType: S
+        - AttributeName: email
+          AttributeType: S
+        - AttributeName: role
+          AttributeType: S
+      KeySchema:
+        - AttributeName: userId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: EmailIndex
+          KeySchema:
+            - AttributeName: email
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+        - IndexName: RoleIndex
+          KeySchema:
+            - AttributeName: role
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  CollectionPointsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub BlanketRun_CollectionPoints_${EnvironmentName}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: collectionPointId
+          AttributeType: S
+        - AttributeName: location
+          AttributeType: S
+      KeySchema:
+        - AttributeName: collectionPointId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: LocationIndex
+          KeySchema:
+            - AttributeName: location
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  SheltersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub BlanketRun_Shelters_${EnvironmentName}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: shelterId
+          AttributeType: S
+        - AttributeName: priority
+          AttributeType: S
+      KeySchema:
+        - AttributeName: shelterId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: PriorityIndex
+          KeySchema:
+            - AttributeName: priority
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  InventoryTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub BlanketRun_Inventory_${EnvironmentName}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: collectionPointId
+          AttributeType: S
+        - AttributeName: transactionId
+          AttributeType: S
+        - AttributeName: createdAt
+          AttributeType: S
+      KeySchema:
+        - AttributeName: collectionPointId
+          KeyType: HASH
+        - AttributeName: transactionId
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: CreatedAtIndex
+          KeySchema:
+            - AttributeName: collectionPointId
+              KeyType: HASH
+            - AttributeName: createdAt
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  ShelterRequestsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub BlanketRun_ShelterRequests_${EnvironmentName}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: requestId
+          AttributeType: S
+        - AttributeName: shelterId
+          AttributeType: S
+        - AttributeName: status
+          AttributeType: S
+      KeySchema:
+        - AttributeName: requestId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: ShelterIndex
+          KeySchema:
+            - AttributeName: shelterId
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+        - IndexName: StatusIndex
+          KeySchema:
+            - AttributeName: status
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  VolunteerClaimsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub BlanketRun_VolunteerClaims_${EnvironmentName}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: claimId
+          AttributeType: S
+        - AttributeName: volunteerId
+          AttributeType: S
+        - AttributeName: collectionPointId
+          AttributeType: S
+        - AttributeName: idempotencyKey
+          AttributeType: S
+      KeySchema:
+        - AttributeName: claimId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: VolunteerIndex
+          KeySchema:
+            - AttributeName: volunteerId
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+        - IndexName: CollectionPointClaimIndex
+          KeySchema:
+            - AttributeName: collectionPointId
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+        - IndexName: IdempotencyIndex
+          KeySchema:
+            - AttributeName: idempotencyKey
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  DeliveriesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub BlanketRun_Deliveries_${EnvironmentName}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: deliveryId
+          AttributeType: S
+        - AttributeName: volunteerId
+          AttributeType: S
+        - AttributeName: shelterId
+          AttributeType: S
+        - AttributeName: status
+          AttributeType: S
+      KeySchema:
+        - AttributeName: deliveryId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: VolunteerDeliveryIndex
+          KeySchema:
+            - AttributeName: volunteerId
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+        - IndexName: ShelterDeliveryIndex
+          KeySchema:
+            - AttributeName: shelterId
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+        - IndexName: DeliveryStatusIndex
+          KeySchema:
+            - AttributeName: status
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  NotificationsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub BlanketRun_Notifications_${EnvironmentName}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: recipientScope
+          AttributeType: S
+        - AttributeName: notificationId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: recipientScope
+          KeyType: HASH
+        - AttributeName: notificationId
+          KeyType: RANGE
+
+  # ============================================================
+  # 3. AMAZON API GATEWAY & AWS LAMBDA
+  # ============================================================
+  BlanketRunApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      Name: !Sub BlanketRunApi-${EnvironmentName}
+      StageName: !Ref EnvironmentName
+      Cors:
+        AllowMethods: "'GET,POST,PUT,PATCH,DELETE,OPTIONS'"
+        AllowHeaders: "'Content-Type,Authorization,X-Amz-Date,X-Api-Key,X-Idempotency-Key'"
+        AllowOrigin: !Sub "'${CorsAllowedOrigin}'"
+      Auth:
+        Authorizers:
+          CognitoAuthorizer:
+            UserPoolArn: !GetAtt BlanketRunUserPool.Arn
+
+  GatewayResponseDefault4XX:
+    Type: AWS::ApiGateway::GatewayResponse
+    Properties:
+      ResponseType: DEFAULT_4XX
+      RestApiId: !Ref BlanketRunApi
+      ResponseParameters:
+        gatewayresponse.header.Access-Control-Allow-Origin: !Sub "'${CorsAllowedOrigin}'"
+        gatewayresponse.header.Access-Control-Allow-Headers: "'Content-Type,Authorization,X-Amz-Date,X-Api-Key,X-Idempotency-Key'"
+
+  GatewayResponseDefault5XX:
+    Type: AWS::ApiGateway::GatewayResponse
+    Properties:
+      ResponseType: DEFAULT_5XX
+      RestApiId: !Ref BlanketRunApi
+      ResponseParameters:
+        gatewayresponse.header.Access-Control-Allow-Origin: !Sub "'${CorsAllowedOrigin}'"
+        gatewayresponse.header.Access-Control-Allow-Headers: "'Content-Type,Authorization,X-Amz-Date,X-Api-Key,X-Idempotency-Key'"
+
+  BlanketRunApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub BlanketRun-ApiHandler-${EnvironmentName}
+      CodeUri: ../backend/
+      Handler: src/handlers/apiHandler.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref UsersTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref CollectionPointsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref SheltersTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref InventoryTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ShelterRequestsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref VolunteerClaimsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref DeliveriesTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref NotificationsTable
+      Events:
+        HealthCheck:
+          Type: Api
+          Properties:
+            RestApiId: !Ref BlanketRunApi
+            Path: /health
+            Method: GET
+        PublicStats:
+          Type: Api
+          Properties:
+            RestApiId: !Ref BlanketRunApi
+            Path: /stats/public
+            Method: GET
+        AuthRegister:
+          Type: Api
+          Properties:
+            RestApiId: !Ref BlanketRunApi
+            Path: /auth/register
+            Method: POST
+        AuthLogin:
+          Type: Api
+          Properties:
+            RestApiId: !Ref BlanketRunApi
+            Path: /auth/login
+            Method: POST
+        AuthMe:
+          Type: Api
+          Properties:
+            RestApiId: !Ref BlanketRunApi
+            Path: /auth/me
+            Method: GET
+            Auth:
+              Authorizer: CognitoAuthorizer
+        ProxyProtectedApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref BlanketRunApi
+            Path: /{proxy+}
+            Method: ANY
+            Auth:
+              Authorizer: CognitoAuthorizer
+
+Outputs:
+  ApiEndpointUrl:
+    Description: API Gateway base URL for Blanket Run
+    Value: !Sub https://${BlanketRunApi}.execute-api.${AWS::Region}.amazonaws.com/${EnvironmentName}
+  CognitoUserPoolId:
+    Description: Amazon Cognito User Pool ID
+    Value: !Ref BlanketRunUserPool
+  CognitoClientId:
+    Description: Amazon Cognito App Client ID
+    Value: !Ref BlanketRunUserPoolClient
+  UsersTableName:
+    Value: !Ref UsersTable
+  CollectionPointsTableName:
+    Value: !Ref CollectionPointsTable
+  SheltersTableName:
+    Value: !Ref SheltersTable
+  InventoryTableName:
+    Value: !Ref InventoryTable
+  ShelterRequestsTableName:
+    Value: !Ref ShelterRequestsTable
+  VolunteerClaimsTableName:
+    Value: !Ref VolunteerClaimsTable
+  DeliveriesTableName:
+    Value: !Ref DeliveriesTable
+  NotificationsTableName:
+    Value: !Ref NotificationsTable

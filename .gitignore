@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build outputs
+dist/
+build/
+.aws-sam/
+samconfig.toml
+
+# Environment, credentials & local state
+.env
+.env.*
+!.env.example
+backend/data/
+*.pem
+*.key
+.aws/
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
