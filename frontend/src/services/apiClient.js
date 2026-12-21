@@ -67,8 +67,11 @@ export const api = {
   register: (payload) => request('POST', '/auth/register', payload),
   me: () => request('GET', '/auth/me'),
 
-  // Dashboard
+  // Dashboard & Admin User Management
   getAdminDashboard: () => request('GET', '/dashboard/admin'),
+  getAdminUsers: () => request('GET', '/admin/users'),
+  updateAdminUser: (userId, payload) =>
+    request('PATCH', `/admin/users/${encodeURIComponent(userId)}`, payload),
 
   // Collection Points & Inventory
   getCollectionPoints: () => request('GET', '/collection-points'),

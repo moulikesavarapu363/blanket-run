@@ -2,7 +2,7 @@ AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: >
   Blanket Run - Smart Winter Donation & Distribution Platform
-  AWS Winter Hacks 2026 | API Gateway + AWS Lambda (Node.js 20) + DynamoDB (8 Tables) + Cognito
+  AWS Winter Hacks 2026 | API Gateway + AWS Lambda (Node.js 24) + DynamoDB (8 Tables) + Cognito
 
 Parameters:
   EnvironmentName:
@@ -11,7 +11,8 @@ Parameters:
     AllowedValues: [dev, staging, prod]
   CorsAllowedOrigin:
     Type: String
-    Default: '*'
+    Default: 'http://localhost:5173'
+    Description: Allowed CORS origin (set to your Amplify HTTPS URL for production)
 
 Globals:
   Function:
@@ -83,7 +84,6 @@ Resources:
       WriteAttributes:
         - email
         - name
-        - custom:role
 
   # ============================================================
   # 2. AMAZON DYNAMODB TABLES (8 TABLES)

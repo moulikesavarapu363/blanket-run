@@ -3,43 +3,63 @@ import { db } from '../db/client.js';
 import { env } from '../config/env.js';
 import { DELIVERY_FLOW, createHttpError } from '../utils/validators.js';
 
-export async function listDeliveries(filters = {}) {
+export async function listDeliveries(filters = {}, user = null) {
+  const effectiveFilters = { ...filters };
+  if (user?.role === 'Volunteer') {
+    effectiveFilters.volunteerId = user.userId;
+    delete effectiveFilters.shelterId;
+    delete effectiveFilters.collectionPointId;
+  } else if (user?.role === 'Shelter') {
+    if (!user.shelterId) return [];
+    effectiveFilters.shelterId = user.shelterId;
+    delete effectiveFilters.volunteerId;
+    delete effectiveFilters.collectionPointId;
+  } else if (user?.role === 'Donation Centre') {
+    if (!user.collectionPointId) return [];
+    effectiveFilters.collectionPointId = user.collectionPointId;
+    delete effectiveFilters.volunteerId;
+    delete effectiveFilters.shelterId;
+  }
+
   let res;
-  if (filters.volunteerId) {
+  if (effectiveFilters.volunteerId) {
     res = await db.query({
       TableName: env.tables.deliveries,
       IndexName: 'VolunteerDeliveryIndex',
       KeyConditionExpression: 'volunteerId = :vid',
-      ExpressionAttributeValues: { ':vid': filters.volunteerId }
+      ExpressionAttributeValues: { ':vid': effectiveFilters.volunteerId }
     });
-  } else if (filters.shelterId) {
+  } else if (effectiveFilters.shelterId) {
     res = await db.query({
       TableName: env.tables.deliveries,
       IndexName: 'ShelterDeliveryIndex',
       KeyConditionExpression: 'shelterId = :sid',
-      ExpressionAttributeValues: { ':sid': filters.shelterId }
+      ExpressionAttributeValues: { ':sid': effectiveFilters.shelterId }
     });
-  } else if (filters.status) {
+  } else if (effectiveFilters.status) {
     res = await db.query({
       TableName: env.tables.deliveries,
       IndexName: 'DeliveryStatusIndex',
       KeyConditionExpression: '#status = :st',
       ExpressionAttributeNames: { '#status': 'status' },
-      ExpressionAttributeValues: { ':st': filters.status }
+      ExpressionAttributeValues: { ':st': effectiveFilters.status }
     });
   } else {
     res = await db.scan({ TableName: env.tables.deliveries });
   }
 
   let items = res.Items || [];
-  if (filters.volunteerId) {
-    items = items.filter((d) => d.volunteerId === filters.volunteerId);
+  if (effectiveFilters.volunteerId) {
+    items = items.filter((d) => d.volunteerId === effectiveFilters.volunteerId);
   }
-  if (filters.shelterId) {
-    items = items.filter((d) => d.shelterId === filters.shelterId);
+  if (effectiveFilters.shelterId) {
+    items = items.filter((d) => d.shelterId === effectiveFilters.shelterId);
   }
-  if (filters.status) {
-    items = items.filter((d) => d.status === filters.status);
+  if (effectiveFilters.collectionPointId) {
+    items = items.filter((d) => d.collectionPointId === effectiveFilters.collectionPointId);
+  }
+  if (effectiveFilters.status) {
+    items = items.filter((d) => d.status === effectiveFilters.status);
   }
 
   return items.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
@@ -62,6 +82,9 @@ export async function updateDeliveryStatus(deliveryId, nextStatus, note, actor) 
 
   if (actor.role === 'Volunteer' && delivery.volunteerId !== actor.userId) {
     throw createHttpError(403, 'Volunteers can only update deliveries assigned to them');
+  }
+  if (actor.role === 'Shelter' && (!actor.shelterId || delivery.shelterId !== actor.shelterId)) {
+    throw createHttpError(403, 'Shelters can only update deliveries destined for their assigned shelter');
   }
 
   const currentIdx = DELIVERY_FLOW.indexOf(delivery.status);

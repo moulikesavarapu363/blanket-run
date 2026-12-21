@@ -1,6 +1,12 @@
 import { ok, fail, parseBody, buildCorsHeaders } from '../utils/response.js';
 import { authenticateRequest, requireRoles } from '../utils/authMiddleware.js';
-import { registerUser, loginUser, getCurrentUserProfile } from '../services/authService.js';
+import {
+  registerUser,
+  loginUser,
+  getCurrentUserProfile,
+  listUsers,
+  adminUpdateUser
+} from '../services/authService.js';
 import {
   listCollectionPoints,
   listInventoryHistory,
@@ -68,7 +74,12 @@ export async function handler(event) {
         return fail(400, 'Registration in AWS mode is handled directly via Amazon Cognito.');
       }
       const body = parseBody(event);
-      const result = await registerUser(body);
+      let actor = null;
+      const authHeader = event?.headers?.authorization || event?.headers?.Authorization || '';
+      if (authHeader) {
+        actor = await authenticateRequest(event);
+      }
+      const result = await registerUser(body, actor);
       return ok(result, 201);
     }
 
@@ -89,20 +100,35 @@ export async function handler(event) {
       return ok({ user: profile });
     }
 
-    // Dashboard
+    // Dashboard & Admin User Management
     if (method === 'GET' && path === '/dashboard/admin') {
+      requireRoles(user, ['Admin']);
       const dashboard = await getAdminDashboard();
       return ok(dashboard);
     }
 
+    if (method === 'GET' && path === '/admin/users') {
+      requireRoles(user, ['Admin']);
+      const users = await listUsers();
+      return ok({ users });
+    }
+
+    const adminUserMatch = path.match(/^\/admin\/users\/([^/]+)$/);
+    if (method === 'PATCH' && adminUserMatch) {
+      requireRoles(user, ['Admin']);
+      const body = parseBody(event);
+      const updatedUser = await adminUpdateUser(decodeURIComponent(adminUserMatch[1]), body, user);
+      return ok({ user: updatedUser });
+    }
+
     // Collection Points & Inventory
     if (method === 'GET' && path === '/collection-points') {
-      const collectionPoints = await listCollectionPoints();
+      const collectionPoints = await listCollectionPoints(user);
       return ok({ collectionPoints });
     }
 
     if (method === 'POST' && path === '/collection-points') {
-      requireRoles(user, ['Admin', 'Donation Centre']);
+      requireRoles(user, ['Admin']);
       const body = parseBody(event);
       const collectionPoint = await createCollectionPoint(body, user);
       return ok({ collectionPoint }, 201);
@@ -121,25 +147,28 @@ export async function handler(event) {
     }
 
     if (method === 'GET' && path === '/inventory/history') {
-      const history = await listInventoryHistory(query.collectionPointId || null);
+      requireRoles(user, ['Admin', 'Donation Centre']);
+      const history = await listInventoryHistory(query.collectionPointId || null, user);
       return ok({ history });
     }
 
     // Shelters & Shelter Requests
     if (method === 'GET' && path === '/shelters') {
-      const shelters = await listShelters();
+      requireRoles(user, ['Admin', 'Shelter']);
+      const shelters = await listShelters(user);
       return ok({ shelters });
     }
 
     if (method === 'POST' && path === '/shelters') {
-      requireRoles(user, ['Admin', 'Shelter']);
+      requireRoles(user, ['Admin']);
       const body = parseBody(event);
       const result = await createShelter(body, user);
       return ok(result, 201);
     }
 
     if (method === 'GET' && path === '/shelter-requests') {
-      const requests = await listShelterRequests();
+      requireRoles(user, ['Admin', 'Shelter']);
+      const requests = await listShelterRequests(user);
       return ok({ requests });
     }
 
@@ -164,12 +193,14 @@ export async function handler(event) {
 
     // Volunteer Opportunities & Atomic Claims
     if (method === 'GET' && path === '/volunteer/opportunities') {
+      requireRoles(user, ['Admin', 'Volunteer']);
       const opportunities = await getDeliveryOpportunities();
       return ok(opportunities);
     }
 
     if (method === 'GET' && path === '/claims') {
-      const claims = await listClaims(query.mine === 'true' ? user.userId : null);
+      requireRoles(user, ['Admin', 'Volunteer']);
+      const claims = await listClaims(query.mine === 'true' ? user.userId : null, user);
       return ok({ claims });
     }
 
@@ -187,11 +218,14 @@ export async function handler(event) {
 
     // Deliveries & Tracking
     if (method === 'GET' && path === '/deliveries') {
-      const deliveries = await listDeliveries({
-        volunteerId: query.mine === 'true' ? user.userId : query.volunteerId,
-        shelterId: query.shelterId,
-        status: query.status
-      });
+      const deliveries = await listDeliveries(
+        {
+          volunteerId: query.mine === 'true' ? user.userId : query.volunteerId,
+          shelterId: query.shelterId,
+          status: query.status
+        },
+        user
+      );
       return ok({ deliveries });
     }
 
@@ -223,7 +257,8 @@ export async function handler(event) {
     if (method === 'PATCH' && notifReadMatch) {
       const notification = await markNotificationRead(
         decodeURIComponent(notifReadMatch[1]),
-        decodeURIComponent(notifReadMatch[2])
+        decodeURIComponent(notifReadMatch[2]),
+        user
       );
       return ok({ notification });
     }

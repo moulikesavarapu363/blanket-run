@@ -40,14 +40,14 @@ export async function cognitoSignIn(email, password) {
   });
 }
 
-export async function cognitoSignUp({ name, email, password, role }) {
+export async function cognitoSignUp({ name, email, password }) {
   const { CognitoUserAttribute } = await import('amazon-cognito-identity-js');
   const userPool = await getPool();
   return new Promise((resolve, reject) => {
+    // Public Cognito signups never self-assign custom:role; backend defaults new users to Volunteer
     const attributes = [
       new CognitoUserAttribute({ Name: 'email', Value: email }),
-      new CognitoUserAttribute({ Name: 'name', Value: name }),
-      new CognitoUserAttribute({ Name: 'custom:role', Value: role })
+      new CognitoUserAttribute({ Name: 'name', Value: name })
     ];
 
     userPool.signUp(email, password, attributes, null, (err, result) => {

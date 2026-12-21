@@ -11,6 +11,7 @@ import { VolunteerDashboard } from './pages/VolunteerDashboard.jsx';
 import { DeliveriesPage } from './pages/DeliveriesPage.jsx';
 import { NotificationsPage } from './pages/NotificationsPage.jsx';
 import { api } from './services/apiClient.js';
+import { getDefaultPageForRole, isPageAllowedForRole } from './utils/roleAccess.js';
 
 const PROTECTED_PAGES = [
   'admin',
@@ -86,8 +87,13 @@ function RouterView() {
     return <AuthPage initialMode={authMode} onNavigate={navigate} />;
   }
 
+  const effectivePage =
+    user && PROTECTED_PAGES.includes(page) && !isPageAllowedForRole(user.role, page)
+      ? getDefaultPageForRole(user.role)
+      : page;
+
   const renderDashboardPage = () => {
-    switch (page) {
+    switch (effectivePage) {
       case 'collection-points':
         return <CollectionPointsPage />;
       case 'shelters':
@@ -105,7 +111,7 @@ function RouterView() {
   };
 
   return (
-    <Layout activePage={page} onNavigate={navigate} unreadCount={unreadCount}>
+    <Layout activePage={effectivePage} onNavigate={navigate} unreadCount={unreadCount}>
       {renderDashboardPage()}
     </Layout>
   );

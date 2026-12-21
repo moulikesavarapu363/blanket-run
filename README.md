@@ -2,7 +2,7 @@
 
 > **AWS Winter Hacks 2026** · *"Every Blanket Deserves a Destination."*
 
-Blanket Run connects donation collection centres, winter shelters, and volunteer drivers through a centralized, cloud-native platform built on **React.js**, **AWS Amplify**, **Amazon API Gateway**, **AWS Lambda (Node.js 20)**, **Amazon DynamoDB**, and **Amazon Cognito**.
+Blanket Run connects donation collection centres, winter shelters, and volunteer drivers through a centralized, cloud-native platform built on **React.js**, **AWS Amplify**, **Amazon API Gateway**, **AWS Lambda (Node.js 24)**, **Amazon DynamoDB**, and **Amazon Cognito**.
 
 ---
 
@@ -69,7 +69,7 @@ blanket-run/
 
 ## Prerequisites
 
-- **Node.js 20+** and **npm**
+- **Node.js 24+** and **npm**
 - *(For AWS deployment)* **AWS CLI** and **AWS SAM CLI**
 
 ---

@@ -10,6 +10,7 @@ export function CollectionPointsPage() {
   const { user } = useAuth();
   const { addToast } = useToast();
   const canEdit = ['Admin', 'Donation Centre'].includes(user?.role);
+  const canCreate = user?.role === 'Admin';
 
   const [points, setPoints] = useState([]);
   const [history, setHistory] = useState([]);
@@ -133,7 +134,7 @@ export function CollectionPointsPage() {
             <Icon name="refresh" size={15} />
             <span>Refresh</span>
           </button>
-          {canEdit && (
+          {canCreate && (
             <button
               type="button"
               className="btn btn-primary"

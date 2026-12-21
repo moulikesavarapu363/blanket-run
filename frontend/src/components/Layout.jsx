@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { BlanketRunLogo, Icon } from './Icons.jsx';
+import { getAllowedPagesForRole, getDefaultPageForRole } from '../utils/roleAccess.js';
 
 const NAV_ITEMS = [
   { id: 'admin', label: 'Overview', icon: 'dashboard' },
@@ -14,6 +15,9 @@ const NAV_ITEMS = [
 export function Layout({ activePage, onNavigate, unreadCount = 0, children }) {
   const { user, logout, backendMode } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  const allowedPages = getAllowedPagesForRole(user?.role);
+  const visibleNavItems = NAV_ITEMS.filter((item) => allowedPages.includes(item.id));
 
   const handleNav = (id) => {
     onNavigate(id);
@@ -46,7 +50,7 @@ export function Layout({ activePage, onNavigate, unreadCount = 0, children }) {
         </div>
 
         <nav className="sidebar-nav" aria-label="Dashboard navigation">
-          {NAV_ITEMS.map((item) => (
+          {visibleNavItems.map((item) => (
             <button
               key={item.id}
               type="button"
