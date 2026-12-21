@@ -8,13 +8,14 @@ import {
   requireNonNegativeInt
 } from '../utils/validators.js';
 
-export async function listClaims(volunteerId = null) {
-  const res = volunteerId
+export async function listClaims(volunteerId = null, user = null) {
+  const effectiveVolunteerId = user?.role === 'Volunteer' ? user.userId : volunteerId;
+  const res = effectiveVolunteerId
     ? await db.query({
         TableName: env.tables.volunteerClaims,
         IndexName: 'VolunteerIndex',
         KeyConditionExpression: 'volunteerId = :vid',
-        ExpressionAttributeValues: { ':vid': volunteerId }
+        ExpressionAttributeValues: { ':vid': effectiveVolunteerId }
       })
     : await db.scan({ TableName: env.tables.volunteerClaims });
 

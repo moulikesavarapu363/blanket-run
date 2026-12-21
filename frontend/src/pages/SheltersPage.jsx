@@ -11,6 +11,7 @@ export function SheltersPage() {
   const { user } = useAuth();
   const { addToast } = useToast();
   const canEdit = ['Admin', 'Shelter'].includes(user?.role);
+  const canCreate = user?.role === 'Admin';
 
   const [shelters, setShelters] = useState([]);
   const [requests, setRequests] = useState([]);
@@ -171,25 +172,25 @@ export function SheltersPage() {
             <Icon name="refresh" size={15} />
             <span>Refresh</span>
           </button>
+          {canCreate && (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setShowRegisterModal(true)}
+            >
+              <Icon name="plus" size={15} />
+              <span>Register Shelter</span>
+            </button>
+          )}
           {canEdit && (
-            <>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => setShowRegisterModal(true)}
-              >
-                <Icon name="plus" size={15} />
-                <span>Register Shelter</span>
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => setShowRequestModal(true)}
-              >
-                <Icon name="plus" size={15} />
-                <span>New Request</span>
-              </button>
-            </>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => setShowRequestModal(true)}
+            >
+              <Icon name="plus" size={15} />
+              <span>New Request</span>
+            </button>
           )}
         </div>
       </div>

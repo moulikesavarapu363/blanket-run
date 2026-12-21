@@ -1,12 +1,15 @@
 import { env } from '../config/env.js';
 
 export function buildCorsHeaders() {
-  return {
+  const headers = {
     'Content-Type': 'application/json',
-    'Access-Control-Allow-Origin': env.corsOrigin || '*',
     'Access-Control-Allow-Headers': 'Content-Type,Authorization,X-Amz-Date,X-Api-Key,X-Idempotency-Key',
     'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS'
   };
+  if (env.corsOrigin) {
+    headers['Access-Control-Allow-Origin'] = env.corsOrigin;
+  }
+  return headers;
 }
 
 export function jsonResponse(statusCode, body) {

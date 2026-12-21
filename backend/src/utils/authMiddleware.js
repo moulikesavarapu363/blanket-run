@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { env } from '../config/env.js';
+import { db } from '../db/client.js';
 import { createHttpError } from './validators.js';
 
 let cognitoVerifier = null;
@@ -83,7 +84,36 @@ async function verifyCognitoToken(token) {
     userId: payload.sub,
     email: payload.email,
     name: payload.name || payload.email,
-    role: payload['custom:role'] || payload.role || 'Volunteer'
+    role: 'Volunteer'
+  };
+}
+
+async function hydrateAuthUser(claims) {
+  const res = await db.get({
+    TableName: env.tables.users,
+    Key: { userId: claims.userId }
+  });
+  const dbUser = res.Item;
+  if (dbUser) {
+    if (dbUser.status === 'DISABLED') {
+      throw createHttpError(403, 'Account has been disabled. Contact an administrator.');
+    }
+    return {
+      userId: dbUser.userId,
+      email: dbUser.email,
+      name: dbUser.name,
+      role: dbUser.role,
+      status: dbUser.status || 'ACTIVE',
+      collectionPointId: dbUser.collectionPointId || null,
+      shelterId: dbUser.shelterId || null
+    };
+  }
+  return {
+    ...claims,
+    role: 'Volunteer',
+    status: 'ACTIVE',
+    collectionPointId: null,
+    shelterId: null
   };
 }
 
@@ -91,12 +121,12 @@ export async function authenticateRequest(event) {
   // Check API Gateway Cognito Authorizer claims first
   const authorizerClaims = event?.requestContext?.authorizer?.claims;
   if (authorizerClaims && authorizerClaims.sub) {
-    return {
+    return hydrateAuthUser({
       userId: authorizerClaims.sub,
       email: authorizerClaims.email,
       name: authorizerClaims.name || authorizerClaims.email,
-      role: authorizerClaims['custom:role'] || authorizerClaims.role || 'Volunteer'
-    };
+      role: 'Volunteer'
+    });
   }
 
   const authHeader = event?.headers?.authorization || event?.headers?.Authorization || '';
@@ -106,10 +136,9 @@ export async function authenticateRequest(event) {
   }
   const token = match[1].trim();
 
-  if (env.appMode === 'aws' && env.cognitoUserPoolId) {
-    return verifyCognitoToken(token);
-  }
-  return verifyMockToken(token);
+  const claims =
+    env.appMode === 'aws' ? await verifyCognitoToken(token) : verifyMockToken(token);
+  return hydrateAuthUser(claims);
 }
 
 export function requireRoles(user, allowedRoles) {

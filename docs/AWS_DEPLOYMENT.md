@@ -55,7 +55,7 @@ Open **PowerShell** (or Command Prompt) on Windows and install:
 Because AWS Lambda needs `@aws-sdk/client-dynamodb`, `@aws-sdk/lib-dynamodb`, and `aws-jwt-verify` packaged inside `backend/node_modules`, run:
 
 ```powershell
-cd c:\Users\mouli\OneDrive\Documents\WADMS_LAB\blanket-run\backend
+cd backend
 npm.cmd install --omit=dev
 cd ..
 ```
@@ -65,14 +65,20 @@ cd ..
 ## Step 4: Build & Deploy Backend Infrastructure (DynamoDB + Lambda + API Gateway + Cognito)
 
 Your project already includes:
-- [infrastructure/template.yaml](../infrastructure/template.yaml) — defines 8 DynamoDB tables, Cognito User Pool, API Gateway, and Lambda.
-- [infrastructure/samconfig.toml](../infrastructure/samconfig.toml) — pre-configured for **`region = "ap-south-1"`**.
+- [infrastructure/template.yaml](../infrastructure/template.yaml) — defines 8 DynamoDB tables, Cognito User Pool, API Gateway, and Lambda (`nodejs24.x`).
+- [infrastructure/samconfig.toml.example](../infrastructure/samconfig.toml.example) — safe template with non-secret defaults for **`region = "ap-south-1"`**.
 
-1. **Build the SAM deployment package:**
+1. **Create your local `samconfig.toml` from the example (ignored by Git):**
+   ```powershell
+   Copy-Item infrastructure/samconfig.toml.example infrastructure/samconfig.toml
+   ```
+   *(Update `CorsAllowedOrigin` in `infrastructure/samconfig.toml` to your Amplify URL once deployed.)*
+
+2. **Build the SAM deployment package:**
    ```powershell
    sam build -t infrastructure/template.yaml
    ```
-2. **Deploy to `ap-south-1` (Mumbai):**
+3. **Deploy to `ap-south-1` (Mumbai):**
    ```powershell
    sam deploy --config-file infrastructure/samconfig.toml
    ```
@@ -90,7 +96,7 @@ Your project already includes:
 To populate your 8 DynamoDB tables in `ap-south-1` with starter collection points, shelters, and requests:
 
 ```powershell
-cd c:\Users\mouli\OneDrive\Documents\WADMS_LAB\blanket-run\backend
+cd backend
 $env:AWS_REGION="ap-south-1"
 $env:USERS_TABLE="BlanketRun_Users_prod"
 $env:COLLECTION_POINTS_TABLE="BlanketRun_CollectionPoints_prod"

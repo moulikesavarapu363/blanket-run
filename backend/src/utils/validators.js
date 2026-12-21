@@ -1,4 +1,5 @@
 export const VALID_ROLES = ['Admin', 'Donation Centre', 'Shelter', 'Volunteer'];
+export const PUBLIC_REGISTER_ROLES = ['Volunteer'];
 export const VALID_PRIORITIES = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'];
 export const DELIVERY_FLOW = ['PENDING', 'CLAIMED', 'PICKED UP', 'IN TRANSIT', 'DELIVERED'];
 

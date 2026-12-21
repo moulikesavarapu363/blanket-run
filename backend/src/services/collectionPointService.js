@@ -8,17 +8,37 @@ import {
   requireNonNegativeInt
 } from '../utils/validators.js';
 
-export async function listCollectionPoints() {
+export async function listCollectionPoints(user = null) {
   const res = await db.scan({ TableName: env.tables.collectionPoints });
-  return (res.Items || []).sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+  let items = res.Items || [];
+  if (user?.role === 'Donation Centre') {
+    items = user.collectionPointId
+      ? items.filter((cp) => cp.collectionPointId === user.collectionPointId)
+      : [];
+  }
+  return items.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
 }
 
-export async function listInventoryHistory(collectionPointId = null) {
-  const res = collectionPointId
+export async function listInventoryHistory(collectionPointId = null, user = null) {
+  let targetCpId = collectionPointId;
+  if (user?.role === 'Donation Centre') {
+    if (!user.collectionPointId) {
+      throw createHttpError(403, 'No collection point is assigned to your account.');
+    }
+    if (collectionPointId && collectionPointId !== user.collectionPointId) {
+      throw createHttpError(
+        403,
+        'Access denied: you can only view inventory history for your assigned collection point.'
+      );
+    }
+    targetCpId = user.collectionPointId;
+  }
+
+  const res = targetCpId
     ? await db.query({
         TableName: env.tables.inventory,
         KeyConditionExpression: 'collectionPointId = :cpId',
-        ExpressionAttributeValues: { ':cpId': collectionPointId }
+        ExpressionAttributeValues: { ':cpId': targetCpId }
       })
     : await db.scan({ TableName: env.tables.inventory });
 
@@ -102,6 +122,18 @@ export async function createCollectionPoint(payload, actor) {
 }
 
 export async function updateCollectionPointStock(collectionPointId, payload, actor) {
+  if (actor?.role === 'Donation Centre') {
+    if (!actor.collectionPointId) {
+      throw createHttpError(403, 'No collection point is assigned to your account.');
+    }
+    if (collectionPointId !== actor.collectionPointId) {
+      throw createHttpError(
+        403,
+        'Access denied: you can only manage inventory for your assigned collection point.'
+      );
+    }
+  }
+
   const blanketsDelta = Number(payload.blanketsDelta ?? 0);
   const jacketsDelta = Number(payload.jacketsDelta ?? 0);
   const mode = payload.mode === 'set' ? 'set' : 'add';

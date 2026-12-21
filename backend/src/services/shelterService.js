@@ -9,17 +9,25 @@ import {
   requireNonNegativeInt
 } from '../utils/validators.js';
 
-export async function listShelters() {
+export async function listShelters(user = null) {
   const res = await db.scan({ TableName: env.tables.shelters });
+  let items = res.Items || [];
+  if (user?.role === 'Shelter') {
+    items = user.shelterId ? items.filter((s) => s.shelterId === user.shelterId) : [];
+  }
   const priorityWeight = { CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
-  return (res.Items || []).sort(
+  return items.sort(
     (a, b) => (priorityWeight[a.priority] ?? 9) - (priorityWeight[b.priority] ?? 9)
   );
 }
 
-export async function listShelterRequests() {
+export async function listShelterRequests(user = null) {
   const res = await db.scan({ TableName: env.tables.shelterRequests });
-  return (res.Items || []).sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+  let items = res.Items || [];
+  if (user?.role === 'Shelter') {
+    items = user.shelterId ? items.filter((r) => r.shelterId === user.shelterId) : [];
+  }
+  return items.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
 }
 
 export async function createShelter(payload, actor) {
@@ -80,7 +88,21 @@ export async function createShelter(payload, actor) {
 }
 
 export async function createShelterRequest(payload, actor) {
-  const shelterId = requireNonEmptyString(payload.shelterId, 'Shelter ID');
+  let shelterId;
+  if (actor?.role === 'Shelter') {
+    if (!actor.shelterId) {
+      throw createHttpError(403, 'No shelter is assigned to your account.');
+    }
+    if (payload.shelterId && payload.shelterId !== actor.shelterId) {
+      throw createHttpError(
+        403,
+        'Access denied: you can only create requests for your assigned shelter.'
+      );
+    }
+    shelterId = actor.shelterId;
+  } else {
+    shelterId = requireNonEmptyString(payload.shelterId, 'Shelter ID');
+  }
   const requiredBlankets = requireNonNegativeInt(payload.requiredBlankets ?? 0, 'Required blankets');
   const requiredJackets = requireNonNegativeInt(payload.requiredJackets ?? 0, 'Required jackets');
   if (requiredBlankets === 0 && requiredJackets === 0) {
@@ -179,6 +201,15 @@ export async function updateShelterRequestRequirements(requestId, payload, actor
   const reqItem = reqRes.Item;
   if (!reqItem) {
     throw createHttpError(404, `Shelter request ${requestId} not found`);
+  }
+
+  if (actor?.role === 'Shelter') {
+    if (!actor.shelterId || reqItem.shelterId !== actor.shelterId) {
+      throw createHttpError(
+        403,
+        'Access denied: you can only modify requests for your assigned shelter.'
+      );
+    }
   }
 
   const deliveriesRes = await db.query({

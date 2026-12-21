@@ -3,7 +3,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { BlanketRunLogo } from '../components/Icons.jsx';
 
-const ROLES = ['Admin', 'Donation Centre', 'Shelter', 'Volunteer'];
+const ROLES = ['Volunteer'];
 
 const DEMO_ACCOUNTS = [
   { label: 'Admin', email: 'admin@blanketrun.org' },

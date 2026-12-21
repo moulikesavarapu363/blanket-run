@@ -1,0 +1,12 @@
+version = 0.1
+
+[default.deploy.parameters]
+stack_name = "blanket-run-prod"
+resolve_s3 = true
+s3_prefix = "blanket-run-prod"
+region = "ap-south-1"
+confirm_changeset = true
+capabilities = "CAPABILITY_IAM"
+# Set CorsAllowedOrigin to your Amplify HTTPS URL (e.g. https://main.<app-id>.amplifyapp.com) before prod deploy
+parameter_overrides = "EnvironmentName=\"prod\" CorsAllowedOrigin=\"http://localhost:5173\""
+image_repositories = []

@@ -7,7 +7,7 @@ All 8 tables are provisioned in `infrastructure/template.yaml` with `PAY_PER_REQ
 - **GSIs:**
   - `EmailIndex` (PK: `email`)
   - `RoleIndex` (PK: `role`)
-- **Attributes:** `userId`, `email`, `name`, `role` (`Admin | Donation Centre | Shelter | Volunteer`), `organization`, `phone`, `status`, `createdAt`
+- **Attributes:** `userId`, `email`, `name`, `role` (`Admin | Donation Centre | Shelter | Volunteer`), `organization`, `phone`, `collectionPointId` (assigned hub for `Donation Centre`), `shelterId` (assigned shelter for `Shelter`), `status` (`ACTIVE | DISABLED`), `createdAt`
 
 ## 2. `CollectionPoints` (`BlanketRun_CollectionPoints_<env>`)
 - **Partition Key (PK):** `collectionPointId` (String, e.g., `CP-101`)
